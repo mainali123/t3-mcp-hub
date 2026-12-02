@@ -140,10 +140,10 @@ Each server can also have:
 | Junie | `~/.junie/mcp/mcp.json` |
 | Antigravity | `~/.gemini/config/mcp_config.json` (symlinks are kept), plus each T3 Code Antigravity profile in `~/.t3/userdata/providers/antigravity/*/config/` |
 | Mistral Vibe | `[[mcp_servers]]` in `~/.vibe/config.toml` |
-| GLM Agent (in T3 Code) | No config file of its own. `t3-mcp link` sets its T3 Code `commandPath` to `~/.local/bin/t3-hub-npx`, a wrapper that adds `t3-hub` to every ACP session |
+| GLM Agent (in T3 Code) | No config file of its own. `t3-mcp link` sets its T3 Code `commandPath` to `~/.local/bin/t3-hub-acp-glm`, a wrapper that adds `t3-hub` to every ACP session |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 
-**T3 Code** runs these same agents, so every T3 Code thread gets the hub by default. Any other ACP agent without a config file can be wrapped the same way: `acp_inject.py --exec PROGRAM -- ARGS` adds `t3-hub` to the MCP servers the client sends.
+**T3 Code** runs these same agents, so every T3 Code thread gets the hub by default. Any other ACP agent without a config file can be wrapped the same way: `acp_inject.py --agent REGISTRY_ID` or `acp_inject.py --exec PROGRAM -- ARGS` adds `t3-hub` to the MCP servers the client sends.
 
 Only user-level (global) configs are watched. Servers you add to a single project, such as Claude's project scope or a project's `.mcp.json`, stay in that project.
 

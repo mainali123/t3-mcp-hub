@@ -42,13 +42,14 @@ CLI
 chmod +x "$BIN_DIR/t3-mcp"
 
 # For ACP agents with no MCP config file of their own (e.g. GLM Agent in T3 Code): this wrapper
-# runs npx and adds t3-hub to every ACP session. `t3-mcp link` points T3 Code at it.
-cat > "$BIN_DIR/t3-hub-npx" <<WRAP
+# starts the agent T3 Code installed and adds t3-hub to every ACP session. `t3-mcp link` points T3 Code at it.
+rm -f "$BIN_DIR/t3-hub-npx"
+cat > "$BIN_DIR/t3-hub-acp-glm" <<WRAP
 #!/usr/bin/env bash
 export T3_MCP_PORT="$PORT"
-exec "$DEST/.venv/bin/python" "$DEST/acp_inject.py" --exec npx -- "\$@"
+exec "$DEST/.venv/bin/python" "$DEST/acp_inject.py" --agent glm-acp-agent -- "\$@"
 WRAP
-chmod +x "$BIN_DIR/t3-hub-npx"
+chmod +x "$BIN_DIR/t3-hub-acp-glm"
 
 if [ ! -f "$CONF_DIR/servers.json" ]; then
   printf '{\n  "mcpServers": {}\n}\n' > "$CONF_DIR/servers.json"

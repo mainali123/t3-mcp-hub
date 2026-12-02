@@ -31,32 +31,35 @@ def resolve_agent(agent_id):
     if not agent:
         sys.exit(f"acp_inject: agent '{agent_id}' not in T3's ACP registry")
     dist = agent.get("distribution", {})
-    if "npx" in dist:
-        return "npx"
-    if "uvx" in dist:
-        return "uvx"
+    for kind in ("npx", "uvx"):
+        if kind in dist:
+            # T3 Code installs npx agents under ~/.t3/tools/<id>/<version>/npm/bin/<id>
+            bins = glob.glob(os.path.join(T3_HOME, "tools", agent_id, "*", "npm", "bin", "*"))
+            if bins:
+                return [max(bins, key=os.path.getmtime)]
+            return [kind, "-y", dist[kind]["package"], *dist[kind].get("args", [])]
     if "binary" in dist:
         cmd = dist["binary"].get(platform_key(), {}).get("cmd", "")
         cmd = cmd[2:] if cmd.startswith("./") else cmd
         versions = sorted(glob.glob(os.path.join(T3_HOME, "tools", agent_id, "*", platform_key(), cmd)),
                           key=lambda p: [int(x) if x.isdigit() else x for x in p.split(os.sep)[-3].replace("-", ".").split(".")])
         if versions:
-            return versions[-1]
+            return [versions[-1]]
     sys.exit(f"acp_inject: can't find an installed executable for '{agent_id}'")
 
 
 def main():
     argv = sys.argv[1:]
     if len(argv) >= 2 and argv[0] == "--agent":
-        program, rest = resolve_agent(argv[1]), argv[2:]
+        cmd, rest = resolve_agent(argv[1]), argv[2:]
     elif len(argv) >= 2 and argv[0] == "--exec":
-        program, rest = argv[1], argv[2:]
+        cmd, rest = [argv[1]], argv[2:]
     else:
         sys.exit(__doc__)
     if rest[:1] == ["--"]:
         rest = rest[1:]
 
-    child = subprocess.Popen([program, *rest], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+    child = subprocess.Popen([*cmd, *rest], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
     http_ok = {"v": True}  # updated from the agent's initialize response
     pending_init = set()
 

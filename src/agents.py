@@ -360,11 +360,11 @@ class Vibe(Agent):
 
 class T3Acp(Agent):
     """ACP agents in T3 Code that only take MCP servers from the client (no config file of their
-    own). Linking sets their T3 Code `commandPath` to t3-hub-npx, which adds t3-hub to each session."""
+    own). Linking sets their T3 Code `commandPath` to t3-hub-acp-glm, which adds t3-hub to each session."""
     AGENTS = {"glm-acp-agent"}
     name, where = "t3-acp", "~/.t3/userdata/settings.json (GLM Agent)"
     settings = H("~/.t3/userdata/settings.json")
-    wrapper = H("~/.local/bin/t3-hub-npx")
+    wrapper = H("~/.local/bin/t3-hub-acp-glm")
     def _instances(self, d):
         return [v for v in (d.get("providerInstances") or {}).values()
                 if isinstance(v, dict) and v.get("driver") == "acpRegistry"
