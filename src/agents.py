@@ -39,6 +39,7 @@ def read_json(path):
 
 
 def write_json(path, data):
+    path = os.path.realpath(path)  # keep symlinked configs (e.g. Antigravity) intact
     backup(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".t3mcp.tmp"
@@ -295,6 +296,94 @@ class OpenCode(Agent):
         if changed: write_json(self.path, d)
 
 
+class Vibe(Agent):
+    """Mistral Vibe: [[mcp_servers]] array-of-tables in ~/.vibe/config.toml."""
+    name, where = "vibe", "~/.vibe/config.toml"
+    path = H("~/.vibe/config.toml")
+    def present(self): return which("vibe") or os.path.isdir(H("~/.vibe"))
+    def _text(self):
+        try: return open(self.path).read()
+        except FileNotFoundError: return ""
+    def _blocks(self, text):
+        # returns [(start, end, name)] for each [[mcp_servers]] table
+        out = []
+        for m in re.finditer(r"(?m)^\[\[mcp_servers\]\][^\n]*\n(?:(?!\[)[^\n]*\n?)*", text):
+            n = re.search(r'(?m)^\s*name\s*=\s*"([^"]*)"', m.group(0))
+            out.append((m.start(), m.end(), n.group(1) if n else None))
+        return out
+    def _parsed(self):
+        try:
+            import tomllib
+            return tomllib.loads(self._text()).get("mcp_servers", []) or []
+        except Exception:
+            return []
+    def linked(self): return any(s.get("name") == HUB_NAME for s in self._parsed())
+    def _write(self, text):
+        backup(self.path); os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        tmp = self.path + ".t3mcp.tmp"
+        with open(tmp, "w") as f: f.write(text)
+        os.replace(tmp, self.path)
+    def _drop(self, text, name):
+        for a, b, n in reversed(self._blocks(text)):
+            if n == name: text = text[:a] + text[b:]
+        return text
+    def _append(self, text, name, spec):
+        lines = ["[[mcp_servers]]", f"name = {toml_str(name)}"]
+        if spec.get("url"):
+            lines += ['transport = "streamable-http"', f"url = {toml_str(spec['url'])}"]
+            if spec.get("headers"):
+                lines.append("headers = { " + ", ".join(f"{toml_str(k)} = {toml_str(v)}" for k, v in spec["headers"].items()) + " }")
+        else:
+            lines += ['transport = "stdio"', f"command = {toml_str(spec['command'])}",
+                      "args = [" + ", ".join(toml_str(a) for a in spec.get("args", [])) + "]"]
+            if spec.get("env"):
+                lines.append("env = { " + ", ".join(f"{toml_str(k)} = {toml_str(v)}" for k, v in spec["env"].items()) + " }")
+        return text.rstrip("\n") + ("\n\n" if text.strip() else "") + "\n".join(lines) + "\n"
+    def link(self, on=True):
+        t = self._drop(self._text(), HUB_NAME)
+        if on: t = self._append(t, HUB_NAME, {"url": hub_url()})
+        if t != self._text(): self._write(t)
+    def servers(self):
+        out = {}
+        for s in self._parsed():
+            n = s.get("name")
+            if not n or n == HUB_NAME or s.get("disabled"): continue
+            spec = from_common(s)
+            if spec: out[n] = spec
+        return out
+    def remove(self, name):
+        t = self._drop(self._text(), name)
+        if t != self._text(): self._write(t)
+    def add(self, name, spec):
+        self._write(self._append(self._drop(self._text(), name), name, spec))
+
+
+class T3Acp(Agent):
+    """ACP agents in T3 Code that only take MCP servers from the client (no config file of their
+    own). Linking sets their T3 Code `commandPath` to t3-hub-npx, which adds t3-hub to each session."""
+    AGENTS = {"glm-acp-agent"}
+    name, where = "t3-acp", "~/.t3/userdata/settings.json (GLM Agent)"
+    settings = H("~/.t3/userdata/settings.json")
+    wrapper = H("~/.local/bin/t3-hub-npx")
+    def _instances(self, d):
+        return [v for v in (d.get("providerInstances") or {}).values()
+                if isinstance(v, dict) and v.get("driver") == "acpRegistry"
+                and (v.get("config") or {}).get("agentId") in self.AGENTS]
+    def present(self): return bool(self._instances(read_json(self.settings)))
+    def linked(self):
+        ins = self._instances(read_json(self.settings))
+        return bool(ins) and all(i["config"].get("commandPath") == self.wrapper for i in ins)
+    def link(self, on=True):
+        d = read_json(self.settings); changed = False
+        for i in self._instances(d):
+            c = i["config"]
+            if on and c.get("commandPath") != self.wrapper:
+                c["commandPath"] = self.wrapper; changed = True
+            elif not on and c.get("commandPath") == self.wrapper:
+                c.pop("commandPath"); changed = True
+        if changed: write_json(self.settings, d)
+
+
 def all_agents():
     url = hub_url
     return [
@@ -306,6 +395,9 @@ def all_agents():
         JsonAgent("gemini", "~/.gemini/settings.json", lambda: {"httpUrl": url()}, ("gemini",), "~/.gemini"),
         JsonAgent("kiro", "~/.kiro/settings/mcp.json", lambda: {"url": url()}, ("kiro-cli", "kiro"), "~/.kiro"),
         JsonAgent("junie", "~/.junie/mcp/mcp.json", lambda: {"url": url()}, ("junie",), "~/.junie"),
+        JsonAgent("antigravity", "~/.gemini/config/mcp_config.json", lambda: {"serverUrl": url()}, ("antigravity",), "~/.gemini/antigravity"),
+        Vibe(),
+        T3Acp(),
         JsonAgent("windsurf", "~/.codeium/windsurf/mcp_config.json", lambda: {"serverUrl": url()}, ("windsurf",), "~/.codeium/windsurf"),
     ]
 

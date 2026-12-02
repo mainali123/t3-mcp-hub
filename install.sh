@@ -22,7 +22,7 @@ command -v npx >/dev/null || warn "npx (Node.js) not found: remote/OAuth servers
 
 say "Installing to $DEST"
 mkdir -p "$DEST" "$CONF_DIR/logs" "$BIN_DIR"
-cp "$REPO_DIR"/src/{hub.py,agents.py,t3mcp.py} "$DEST/"
+cp "$REPO_DIR"/src/{hub.py,agents.py,t3mcp.py,acp_inject.py} "$DEST/"
 
 if [ ! -x "$DEST/.venv/bin/python" ]; then
   if command -v uv >/dev/null; then uv venv -q "$DEST/.venv"; else python3 -m venv "$DEST/.venv"; fi
@@ -40,6 +40,15 @@ export T3_MCP_PORT="$PORT"
 exec "$DEST/.venv/bin/python" "$DEST/t3mcp.py" "\$@"
 CLI
 chmod +x "$BIN_DIR/t3-mcp"
+
+# For ACP agents with no MCP config file of their own (e.g. GLM Agent in T3 Code): this wrapper
+# runs npx and adds t3-hub to every ACP session. `t3-mcp link` points T3 Code at it.
+cat > "$BIN_DIR/t3-hub-npx" <<WRAP
+#!/usr/bin/env bash
+export T3_MCP_PORT="$PORT"
+exec "$DEST/.venv/bin/python" "$DEST/acp_inject.py" --exec npx -- "\$@"
+WRAP
+chmod +x "$BIN_DIR/t3-hub-npx"
 
 if [ ! -f "$CONF_DIR/servers.json" ]; then
   printf '{\n  "mcpServers": {}\n}\n' > "$CONF_DIR/servers.json"

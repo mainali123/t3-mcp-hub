@@ -1,6 +1,6 @@
 # t3-mcp-hub
 
-**One MCP endpoint for every coding agent on your machine.** Add an MCP server once, in any agent or with one command, and Claude Code, Codex, OpenCode, Copilot, Cursor, Gemini, Kiro and Junie can all use it. That includes those agents running inside [T3 Code](https://t3.codes).
+**One MCP endpoint for every coding agent on your machine.** Add an MCP server once, in any agent or with one command, and Claude Code, Codex, OpenCode, Copilot, Cursor, Gemini, Antigravity, Mistral Vibe, Kiro, Junie and GLM Agent can all use it. That includes those agents running inside [T3 Code](https://t3.codes).
 
 ```
           ┌──────────── claude mcp add …  /  codex config.toml  /  opencode.json … ───────────┐
@@ -138,9 +138,12 @@ Each server can also have:
 | Gemini CLI | `~/.gemini/settings.json` |
 | Kiro | `~/.kiro/settings/mcp.json` |
 | Junie | `~/.junie/mcp/mcp.json` |
+| Antigravity | `~/.gemini/config/mcp_config.json` (symlinks are kept) |
+| Mistral Vibe | `[[mcp_servers]]` in `~/.vibe/config.toml` |
+| GLM Agent (in T3 Code) | No config file of its own. `t3-mcp link` sets its T3 Code `commandPath` to `~/.local/bin/t3-hub-npx`, a wrapper that adds `t3-hub` to every ACP session |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 
-**T3 Code** runs these same agents, so every T3 Code thread that uses one of them gets the hub automatically.
+**T3 Code** runs these same agents, so every T3 Code thread gets the hub by default. Any other ACP agent without a config file can be wrapped the same way: `acp_inject.py --exec PROGRAM -- ARGS` adds `t3-hub` to the MCP servers the client sends.
 
 Only user-level (global) configs are watched. Servers you add to a single project, such as Claude's project scope or a project's `.mcp.json`, stay in that project.
 
