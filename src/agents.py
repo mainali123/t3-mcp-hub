@@ -6,7 +6,7 @@ Each adapter knows where one agent keeps its *user-level* MCP servers and can:
   - remove a server from that agent (after it has been moved into the hub)
 Every file is backed up before it is changed.
 """
-import json, os, re, shutil, subprocess, time
+import glob, json, os, re, shutil, subprocess, time
 
 try:
     import tomllib
@@ -396,6 +396,9 @@ def all_agents():
         JsonAgent("kiro", "~/.kiro/settings/mcp.json", lambda: {"url": url()}, ("kiro-cli", "kiro"), "~/.kiro"),
         JsonAgent("junie", "~/.junie/mcp/mcp.json", lambda: {"url": url()}, ("junie",), "~/.junie"),
         JsonAgent("antigravity", "~/.gemini/config/mcp_config.json", lambda: {"serverUrl": url()}, ("antigravity",), "~/.gemini/antigravity"),
+        *[JsonAgent(f"t3-antigravity-{os.path.basename(d)[:8]}", os.path.join(d, "config", "mcp_config.json"),
+                    lambda: {"serverUrl": url()}, (), d)
+          for d in sorted(glob.glob(H("~/.t3/userdata/providers/antigravity/*")))],
         Vibe(),
         T3Acp(),
         JsonAgent("windsurf", "~/.codeium/windsurf/mcp_config.json", lambda: {"serverUrl": url()}, ("windsurf",), "~/.codeium/windsurf"),
@@ -425,6 +428,8 @@ def absorb(hub_servers, mode="move", log=print):
                 if same_url(existing) != same_url(spec):
                     target = f"{name}-{ag.name}"
                     existing = hub_servers.get(target)
+            if existing is not None and existing.get("enabled") is False and existing != spec:
+                existing = None  # a working copy replaces a disabled one (e.g. one with a placeholder token)
             if existing is None:
                 hub_servers[target] = spec
                 changed = True

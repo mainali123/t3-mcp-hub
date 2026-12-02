@@ -138,7 +138,7 @@ Each server can also have:
 | Gemini CLI | `~/.gemini/settings.json` |
 | Kiro | `~/.kiro/settings/mcp.json` |
 | Junie | `~/.junie/mcp/mcp.json` |
-| Antigravity | `~/.gemini/config/mcp_config.json` (symlinks are kept) |
+| Antigravity | `~/.gemini/config/mcp_config.json` (symlinks are kept), plus each T3 Code Antigravity profile in `~/.t3/userdata/providers/antigravity/*/config/` |
 | Mistral Vibe | `[[mcp_servers]]` in `~/.vibe/config.toml` |
 | GLM Agent (in T3 Code) | No config file of its own. `t3-mcp link` sets its T3 Code `commandPath` to `~/.local/bin/t3-hub-npx`, a wrapper that adds `t3-hub` to every ACP session |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
